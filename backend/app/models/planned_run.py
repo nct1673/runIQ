@@ -4,12 +4,12 @@ event with a result; a planned run is just training intent."""
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Float, ForeignKey, String
+from sqlalchemy import Date, DateTime, Float, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
 
-PLANNED_RUN_TYPES = ("Easy", "Long", "Tempo", "Intervals", "Recovery")
+PLANNED_RUN_TYPES = ("Recovery", "Easy", "LSD", "Fartlek", "Tempo", "Interval")
 
 
 class PlannedRun(Base):
@@ -21,5 +21,6 @@ class PlannedRun(Base):
     planned_date: Mapped[date] = mapped_column(Date, index=True)
     run_type: Mapped[str] = mapped_column(String)  # one of PLANNED_RUN_TYPES
     distance_km: Mapped[float] = mapped_column(Float)
+    notes: Mapped[str | None] = mapped_column(Text, default=None)  # free text, multiple lines
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

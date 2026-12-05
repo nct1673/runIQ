@@ -38,3 +38,10 @@ def test_run1_matches_notebook() -> None:
 def test_too_short_video_rejected() -> None:
     with pytest.raises(VideoQualityError):
         run_pipeline(pd.read_csv(FIXTURE).iloc[:40], 640, 360)
+
+
+def test_run1_data_quality_is_low() -> None:
+    """One complete stride -> low; and the container-fps/stride-rate check notes slow motion."""
+    q = run_pipeline(pd.read_csv(FIXTURE), 640, 360).data_quality
+    assert q.level == "low"
+    assert any("1 complete stride" in n for n in q.notes)

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { Logo } from "@/components/Logo";
+
 /**
  * Login module (single-user access gate, not multi-user auth). Posts to
  * the backend's POST /api/auth/login, which sets a signed session
@@ -44,14 +46,11 @@ export default function LoginPage() {
         onSubmit={handleSubmit}
         className="w-full max-w-sm rounded-2xl border border-border bg-surface p-6"
       >
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-sm font-bold text-white">
-            RQ
-          </div>
-          <div>
-            <h1 className="text-lg font-semibold text-text">RunIQ</h1>
-            <p className="text-sm text-text-muted">Sign in to continue</p>
-          </div>
+        <div className="mb-6">
+          <h1 aria-label="RunIQ">
+            <Logo size={44} />
+          </h1>
+          <p className="mt-3 text-sm text-text-muted">Sign in to continue</p>
         </div>
 
         <label className="mb-1 block text-sm text-text-muted" htmlFor="email">

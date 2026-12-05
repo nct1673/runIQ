@@ -20,6 +20,9 @@
     "@types/node": "^20.12.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.29",
+    "eslint-formatter-unix": "^9.0.1",
     "typescript": "^5.4.0"
   }
 }

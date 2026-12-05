@@ -95,3 +95,8 @@ frontend/next-env.d.ts
 # Claude Code personal settings (machine-local permission overrides)
 .claude/settings.local.json
 
+docker-compose.override.yml
+
+# /verify evidence
+.verify/
+.hypothesis/
