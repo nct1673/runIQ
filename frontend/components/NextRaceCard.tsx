@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { EmptyPlaceholder } from "@/components/Card";
-import { FlagIcon } from "@/components/icons";
+import { ClockIcon, FlagIcon, PinIcon, RunnerIcon } from "@/components/icons";
 import { formatDuration, formatPace } from "@/lib/format";
 
 interface Race {
@@ -15,6 +15,8 @@ interface Race {
   location: string | null;
   status: "upcoming" | "completed";
   goal_time_s: number | null;
+  priority: "A" | "B" | "C" | null;
+  actual_time_s: number | null;
 }
 
 const KNOWN_DISTANCES: [number, string][] = [
@@ -65,7 +67,7 @@ function useCountdown(raceDate: string | undefined, raceTime: string | null | un
   };
 }
 
-/** Hero card: the next upcoming race, with a live countdown. */
+/** Hero card: the next upcoming race only, with a live countdown, goal time and target pace. */
 export default function NextRaceCard() {
   const [races, setRaces] = useState<Race[] | null>(null);
 
@@ -76,14 +78,21 @@ export default function NextRaceCard() {
       .catch(() => setRaces(null));
   }, []);
 
-  const next = races?.filter((r) => r.status === "upcoming").sort((a, b) => a.race_date.localeCompare(b.race_date))[0];
+  // Race day itself still counts; anything dated before today is skipped even if not marked completed.
+  const next = races?.filter((r) => r.status === "upcoming" && r.race_date >= localDateKey(new Date())).sort((a, b) => a.race_date.localeCompare(b.race_date))[0];
 
   const countdown = useCountdown(next?.race_date, next?.race_time);
   const targetPace = next && next.goal_time_s != null ? next.goal_time_s / next.distance_km : null;
+  const raceDay = next ? new Date(next.race_date + "T00:00:00") : null;
+
+  // Timeline start: the most recent race already recorded as completed on /race.
+  const last = races
+    ?.filter((r) => r.status === "completed" && r.race_date <= localDateKey(new Date()))
+    .sort((a, b) => b.race_date.localeCompare(a.race_date))[0];
 
   return (
     <div
-      className="relative flex flex-col overflow-hidden rounded-2xl border border-violet/30 px-6 py-4 shadow-[0_8px_24px_rgba(0,0,0,0.2)]"
+      className="relative flex flex-1 flex-col overflow-hidden rounded-2xl border border-violet/30 px-6 py-5 shadow-[0_8px_24px_rgba(0,0,0,0.2)]"
       style={{
         background:
           "radial-gradient(560px 300px at 100% 0%, rgba(255,77,141,0.2), transparent 65%), radial-gradient(560px 300px at 0% 0%, rgba(122,92,255,0.24), transparent 65%), #17143a",
@@ -92,7 +101,7 @@ export default function NextRaceCard() {
       <div className="flex items-center justify-between">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
           <FlagIcon className="h-3 w-3" />
-          Next race
+          Next race{next?.priority ? ` · ${next.priority} goal` : ""}
         </span>
         <a href="/race" className="text-xs text-text-soft hover:text-text">
           Race plan &rarr;
@@ -100,45 +109,48 @@ export default function NextRaceCard() {
       </div>
 
       {!races ? (
-        <div className="mt-6">
+        <div className="mt-6 flex-1">
           <EmptyPlaceholder label="Loading..." />
         </div>
-      ) : !next ? (
-        <div className="mt-6">
+      ) : !next || !raceDay ? (
+        <div className="mt-6 flex-1">
           <EmptyPlaceholder label="No upcoming races -- add one on the Race page." />
         </div>
       ) : (
         <>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <div className="min-w-0">
-              <div className="mb-1 truncate text-2xl font-semibold tracking-tight">{next.name}</div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-text-soft">
-                <span>
-                  {distanceLabel(next.distance_km)}
-                  {KNOWN_DISTANCES.every(([d]) => Math.abs(d - next.distance_km) >= 0.05)
-                    ? ""
-                    : ` · ${next.distance_km.toFixed(1)} km`}
+          <div className="mt-3 min-w-0">
+            <div className="truncate text-2xl font-semibold tracking-tight">{next.name}</div>
+            <div className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-text-soft">
+              <span className="inline-flex items-center gap-1.5">
+                <RunnerIcon className="h-3.5 w-3.5 text-text-muted" />
+                {distanceLabel(next.distance_km)}
+                {KNOWN_DISTANCES.some(([d]) => Math.abs(d - next.distance_km) < 0.05)
+                  ? ` · ${next.distance_km.toFixed(1)} km`
+                  : ""}
+              </span>
+              {next.location && (
+                <span className="inline-flex items-center gap-1.5">
+                  <PinIcon className="h-3.5 w-3.5 text-text-muted" />
+                  {next.location}
                 </span>
-                {next.location && <span>{next.location}</span>}
-                <span>
-                  {new Date(next.race_date + "T00:00:00").toLocaleDateString(undefined, {
-                    weekday: "short",
-                    day: "numeric",
-                    month: "short",
-                  })}
-                  {next.race_time
-                    ? ` · ${new Date(`2000-01-01T${next.race_time}`).toLocaleTimeString(undefined, {
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })}`
-                    : ""}
-                </span>
-              </div>
+              )}
+              <span className="inline-flex items-center gap-1.5">
+                <ClockIcon className="h-3.5 w-3.5 text-text-muted" />
+                {raceDay.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}
+                {next.race_time
+                  ? ` · ${new Date(`2000-01-01T${next.race_time}`).toLocaleTimeString(undefined, {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}`
+                  : ""}
+              </span>
             </div>
+          </div>
 
+          <div className="mt-auto flex flex-wrap items-end justify-between gap-x-8 gap-y-4 pt-5">
             {countdown && !countdown.isPast ? (
               <div className="flex items-baseline gap-1.5">
-                <span className="text-[52px] font-semibold leading-none tracking-tighter text-white">
+                <span className="text-[64px] font-semibold leading-none tracking-tighter text-white">
                   {countdown.days}
                 </span>
                 <span className="text-base text-text-soft">{countdown.days === 1 ? "day" : "days"}</span>
@@ -151,133 +163,79 @@ export default function NextRaceCard() {
                 Race day is here
               </div>
             )}
+
+            {next.goal_time_s != null && (
+              <div className="flex gap-8 text-right">
+                <div>
+                  <div className="mb-1 text-[11px] uppercase tracking-wider text-text-muted">Goal time</div>
+                  <div className="text-2xl font-semibold">{formatDuration(next.goal_time_s)}</div>
+                </div>
+                {targetPace != null && (
+                  <div>
+                    <div className="mb-1 text-[11px] uppercase tracking-wider text-text-muted">Target pace</div>
+                    <div className="text-2xl font-semibold">{formatPace(targetPace)}</div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          {next.goal_time_s != null && (
-            <div className="mt-3 flex gap-7">
-              <div>
-                <div className="mb-1 text-[11px] uppercase tracking-wider text-text-muted">Goal time</div>
-                <div className="text-xl font-semibold">{formatDuration(next.goal_time_s)}</div>
-              </div>
-              {targetPace != null && (
-                <div>
-                  <div className="mb-1 text-[11px] uppercase tracking-wider text-text-muted">Target pace</div>
-                  <div className="text-xl font-semibold">{formatPace(targetPace)}</div>
-                </div>
-              )}
-            </div>
-          )}
+          {last && next && <RaceProgress last={last} next={next} />}
         </>
       )}
     </div>
   );
 }
 
-/** One compact race tile: badge, name + details on the left, countdown on the right. */
-function RaceTile({ race, rank }: { race: Race; rank: number }) {
-  const countdown = useCountdown(race.race_date, race.race_time);
-  const first = rank === 0;
-  const targetPace = race.goal_time_s != null ? race.goal_time_s / race.distance_km : null;
-  const when = new Date(race.race_date + "T00:00:00").toLocaleDateString(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-
-  return (
-    <div
-      className={
-        "relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden rounded-2xl border px-5 py-2.5 " +
-        (first ? "border-violet/30" : "border-border-strong")
-      }
-      style={{
-        background: first
-          ? "radial-gradient(420px 220px at 100% 0%, rgba(255,77,141,0.2), transparent 65%), radial-gradient(420px 220px at 0% 0%, rgba(122,92,255,0.24), transparent 65%), #17143a"
-          : "radial-gradient(420px 220px at 100% 0%, rgba(56,214,255,0.1), transparent 65%), radial-gradient(420px 220px at 0% 0%, rgba(122,92,255,0.12), transparent 65%), #14132e",
-      }}
-    >
-      <div className="flex items-center justify-between">
-        <span
-          className={
-            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wider " +
-            (first ? "border-white/25 bg-white/15 text-white" : "border-white/15 bg-white/5 text-text-soft")
-          }
-        >
-          <FlagIcon className="h-3 w-3" />
-          {first ? "Next race" : "Then"}
-        </span>
-        <a href="/race" className="text-xs text-text-soft hover:text-text">
-          {distanceLabel(race.distance_km)}
-          {KNOWN_DISTANCES.some(([d]) => Math.abs(d - race.distance_km) < 0.05)
-            ? ` · ${race.distance_km.toFixed(1)} km`
-            : ""}{" "}
-          &rarr;
-        </a>
-      </div>
-      <div className="mt-1.5 flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <div className={"truncate font-semibold tracking-tight " + (first ? "text-xl" : "text-lg")}>{race.name}</div>
-          <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-text-soft">
-            <span>
-              {when}
-              {race.race_time
-                ? ` · ${new Date(`2000-01-01T${race.race_time}`).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`
-                : ""}
-            </span>
-            {race.location && <span>{race.location}</span>}
-            {race.goal_time_s != null && (
-              <span>
-                Goal {formatDuration(race.goal_time_s)}
-                {targetPace != null ? ` · ${formatPace(targetPace)}` : ""}
-              </span>
-            )}
-          </div>
-        </div>
-        {countdown && !countdown.isPast ? (
-          <div className="flex shrink-0 items-baseline gap-1">
-            <span
-              className={
-                "font-semibold leading-none tracking-tighter text-white " + (first ? "text-[38px]" : "text-[32px]")
-              }
-            >
-              {countdown.days}
-            </span>
-            <span className="text-sm text-text-soft">{countdown.days === 1 ? "day" : "days"}</span>
-          </div>
-        ) : (
-          <span className="shrink-0 rounded-lg bg-brand-soft px-2.5 py-1 text-sm font-semibold text-brand">
-            Race day
-          </span>
-        )}
-      </div>
-    </div>
-  );
+function localDateKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** The next two upcoming races as stacked compact tiles; they share whatever
- * height the parent gives them, so the host card keeps its size. */
-export function UpcomingRaces() {
-  const [races, setRaces] = useState<Race[] | null>(null);
+const shortDate = (iso: string) =>
+  new Date(iso + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
-  useEffect(() => {
-    fetch("/api/races")
-      .then((res) => (res.ok ? res.json() : null))
-      .then(setRaces)
-      .catch(() => setRaces(null));
-  }, []);
+/** From the last recorded race to the next one, with a "Today" marker at the
+ * share of that stretch already gone. Only rendered when a completed race exists. */
+function RaceProgress({ last, next }: { last: Race; next: Race }) {
+  const start = new Date(last.race_date + "T00:00:00").getTime();
+  const end = new Date(`${next.race_date}T${next.race_time || "00:00:00"}`).getTime();
+  if (end <= start) return null;
+  const pct = Math.min(100, Math.max(0, ((Date.now() - start) / (end - start)) * 100));
 
-  const upcoming = (races ?? [])
-    .filter((r) => r.status === "upcoming")
-    .sort((a, b) => a.race_date.localeCompare(b.race_date))
-    .slice(0, 2);
-
-  if (!races) return <EmptyPlaceholder label="Loading..." />;
-  if (upcoming.length === 0) return <EmptyPlaceholder label="No upcoming races -- add one on the Race page." />;
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2.5">
-      {upcoming.map((r, i) => (
-        <RaceTile key={r.id} race={r} rank={i} />
-      ))}
+    <div className="pt-5">
+      <div className="relative mx-2.5 mt-5 h-5">
+        <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-white/10" />
+        <div
+          className="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[linear-gradient(90deg,#a27bff,#ff4d8d)]"
+          style={{ width: `${pct}%` }}
+        />
+        <span className="absolute left-0 top-1/2 grid h-5 w-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#b6f35a] text-[10px]">
+          🏆
+        </span>
+        <span className="absolute left-full top-1/2 grid h-5 w-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#ff4d8d] text-white">
+          <FlagIcon className="h-2.5 w-2.5" />
+        </span>
+        <span
+          className="absolute top-1/2 h-4 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-white"
+          style={{ left: `${pct}%` }}
+        >
+          <b className="absolute -top-4 left-1/2 -translate-x-1/2 text-[11px] font-bold text-white">Today</b>
+        </span>
+      </div>
+      <div className="mt-2 flex justify-between gap-4 text-xs">
+        <div className="min-w-0">
+          <div className="truncate font-semibold text-text">{last.name}</div>
+          <div className="text-text-muted">
+            {shortDate(last.race_date)}
+            {last.actual_time_s != null ? ` · ${formatDuration(last.actual_time_s)}` : ""}
+          </div>
+        </div>
+        <div className="min-w-0 text-right">
+          <div className="truncate font-semibold text-text">{next.name}</div>
+          <div className="text-text-muted">{shortDate(next.race_date)}</div>
+        </div>
+      </div>
     </div>
   );
 }

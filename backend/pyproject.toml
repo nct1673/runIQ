@@ -1,0 +1,23 @@
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+extend-exclude = ["migrations", "scripts", "knowledge"]
+
+[tool.ruff.lint]
+# F: pyflakes, E4/E7/E9: structural errors, B: bug-prone patterns, TID: import boundaries,
+# ERA: commented-out code (agents copy it), T20: stray print()
+select = ["F", "E4", "E7", "E9", "B", "TID", "ERA", "T20"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "parents"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"app.api".msg = "Layering: only app/main.py may import app.api. Put shared logic in app.services; routes call services, never the reverse."
+
+[tool.ruff.lint.per-file-ignores]
+"app/main.py" = ["TID251"]
+"tests/**" = ["TID251", "T20"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI dependency-injection idiom, not a bug
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Body", "fastapi.File", "fastapi.Form", "fastapi.Header", "fastapi.Path"]

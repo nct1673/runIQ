@@ -159,10 +159,11 @@ export default function DashboardPage() {
 
       {updateStatus && <p className="-mt-3 mb-4 text-sm text-text-muted">{updateStatus}</p>}
 
-      {/* Hero: this week + the last 30 days, then the week strip with the next race, beside how my fitness looks right now. */}
+      {/* Hero: the next races and the week strip, then this week + the last 30 days, beside how my fitness looks right now. */}
       <section className="mb-[18px] grid grid-cols-1 gap-[18px] lg:grid-cols-[7fr_3fr]">
-        {/* This week + how the last 30 days were spent: surface, intensity, run types. */}
+        {/* Next races, week strip, then this week + how the last 30 days were spent. */}
         <div className="flex flex-col gap-[18px] lg:col-start-1 lg:row-start-1">
+          <WeekStripCard runs={activityDates} races={races} />
           <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 xl:grid-cols-4">
             <KpiCard
               accent="#b6f35a"
@@ -184,7 +185,6 @@ export default function DashboardPage() {
             <IntensityCard activities={activityDates} />
             <TrainingEffectCard activities={activityDates} />
           </div>
-          <WeekStripCard runs={activityDates} races={races} />
         </div>
         <div className="flex flex-col gap-[18px]">
           <FitnessSnapshotCard

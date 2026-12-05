@@ -30,10 +30,11 @@ def get_planned_run(db: Session, user_id: uuid.UUID, run_id: uuid.UUID) -> Plann
 
 
 def create_planned_run(
-    db: Session, user_id: uuid.UUID, *, planned_date: date, run_type: str, distance_km: float
+    db: Session, user_id: uuid.UUID, *, planned_date: date, run_type: str, distance_km: float,
+    notes: str | None = None,
 ) -> PlannedRun:
     _check_type(run_type)
-    run = PlannedRun(user_id=user_id, planned_date=planned_date, run_type=run_type, distance_km=distance_km)
+    run = PlannedRun(user_id=user_id, planned_date=planned_date, run_type=run_type, distance_km=distance_km, notes=notes)
     db.add(run)
     db.commit()
     db.refresh(run)

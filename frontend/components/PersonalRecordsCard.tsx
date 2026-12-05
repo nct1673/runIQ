@@ -93,15 +93,15 @@ export default function PersonalRecordsCard({ refreshKey }: { refreshKey?: numbe
           <div className="space-y-2">
             <p className="font-semibold text-text-muted">VDOT score</p>
             <p>
-              A fitness number from Jack Daniels' running formula. It converts a race time into the VO2max (how much
+              A fitness number from Jack Daniels&apos; running formula. It converts a race time into the VO2max (how much
               oxygen your body can use) that would produce it.
             </p>
             <p>
               Because it adjusts for distance, you can compare a 5 km and a marathon on the same scale. Higher means
-              fitter, and a big gap between distances shows where you're relatively weaker.
+              fitter, and a big gap between distances shows where you&apos;re relatively weaker.
             </p>
             <p>
-              Each score assumes an all-out effort at that distance. Longest Run has no score since it isn't a timed
+              Each score assumes an all-out effort at that distance. Longest Run has no score since it isn&apos;t a timed
               race.
             </p>
           </div>

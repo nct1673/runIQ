@@ -1,7 +1,14 @@
 """Upload hardening: only real video containers reach ffmpeg (see
 app.services.video_analysis_service). No ffmpeg or DB needed."""
-import pytest
+import io
+import uuid
+from unittest.mock import MagicMock
 
+import pytest
+from fastapi import UploadFile
+from starlette.datastructures import Headers
+
+from app.services import video_analysis_service
 from app.services.video_analysis_service import (
     FFMPEG_INPUT_GUARD,
     VideoConversionError,
@@ -51,3 +58,15 @@ def test_header_must_match_the_claimed_container(tmp_path) -> None:
 
 def test_ffmpeg_guard_blocks_network_protocols() -> None:
     assert FFMPEG_INPUT_GUARD == ["-protocol_whitelist", "file"]
+
+
+def test_generic_browser_content_type_is_accepted(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(video_analysis_service, "VIDEO_STORAGE_DIR", tmp_path / "video_uploads")
+    monkeypatch.setattr(video_analysis_service, "_ensure_web_playable", lambda dest: dest)
+    upload = UploadFile(
+        io.BytesIO(b"\x00\x00\x00\x14ftypqt  \x00\x00\x00\x00"),
+        filename="IMG_1.MOV",
+        headers=Headers({"content-type": "application/octet-stream"}),
+    )
+    video = video_analysis_service.save_upload(MagicMock(), uuid.uuid4(), upload)
+    assert video.content_type == "video/quicktime"

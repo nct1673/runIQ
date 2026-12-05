@@ -4,9 +4,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ComponentType } from "react";
 
+import { LogoMark } from "@/components/Logo";
 import {
   ActivityListIcon,
   BarChartIcon,
+  CalendarIcon,
   ChatIcon,
   FlagIcon,
   HomeIcon,
@@ -20,6 +22,7 @@ const NAV_ITEMS: { href: string; label: string; icon: ComponentType<{ className?
   { href: "/activities", label: "Activities", icon: ActivityListIcon },
   { href: "/analytics", label: "Analytics", icon: BarChartIcon },
   { href: "/race", label: "Race", icon: FlagIcon },
+  { href: "/calendar", label: "Calendar", icon: CalendarIcon },
   { href: "/video-analysis", label: "Video Analysis", icon: VideoIcon },
   { href: "/coach", label: "Coach", icon: ChatIcon },
   { href: "/profile", label: "Profile", icon: UserIcon },
@@ -40,9 +43,9 @@ export default function Sidebar() {
         <Link
           href="/dashboard"
           aria-label="RunIQ home"
-          className="flex h-[38px] w-[38px] items-center justify-center rounded-[11px] bg-[linear-gradient(135deg,#a27bff,#ff4d8d_55%,#ffb938)] text-xs font-bold text-white shadow-[0_6px_20px_rgba(255,77,141,0.4)]"
+          className="flex rounded-[11px] shadow-[0_6px_20px_rgba(255,77,141,0.4)]"
         >
-          RQ
+          <LogoMark size={38} />
         </Link>
 
         <nav className="flex flex-col items-center gap-2">

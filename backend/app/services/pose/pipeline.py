@@ -5,7 +5,7 @@ import pandas as pd
 
 from app.services.pose import clean, events, metrics
 from app.services.pose.extract import LANDMARKS
-from app.services.pose.quality import check_quality
+from app.services.pose.quality import DataQuality, assess_quality, check_quality
 
 
 @dataclass
@@ -18,6 +18,7 @@ class PipelineOutput:
     midstances: list[int]
     metrics: dict
     warnings: list[str] = field(default_factory=list)
+    data_quality: DataQuality | None = None
 
 
 def run_pipeline(raw: pd.DataFrame, width: int, height: int) -> PipelineOutput:
@@ -57,4 +58,5 @@ def run_pipeline(raw: pd.DataFrame, width: int, height: int) -> PipelineOutput:
         df=df_s, near=near, direction=direction, stride_frames=stride_frames,
         touchdowns=touchdowns, midstances=midstances,
         metrics=metrics.summarize(df_s, touchdowns, midstances), warnings=warnings,
+        data_quality=assess_quality(df_s, near, touchdowns),
     )

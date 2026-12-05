@@ -2,7 +2,7 @@
 # then open http://localhost:3000. Hot-reload development uses docker-compose.dev.yml.
 # Fixed project name, so containers/images/volumes don't depend on the folder you
 # cloned into (and can't collide with another copy, or with the dev stack).
-name: runiq-app
+name: runiq
 
 services:
   postgres:

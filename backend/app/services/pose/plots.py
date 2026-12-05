@@ -29,12 +29,12 @@ def build_charts(df: pd.DataFrame) -> dict[str, list[dict]]:
     frames = df["frame"].tolist()
     charts: dict[str, list[dict]] = {
         "ankle_wave": [
-            {"frame": f, "left": round(l, 2), "right": round(r, 2)}
-            for f, l, r in zip(frames, df["rel_ankle_left_new"], df["rel_ankle_right_new"])
+            {"frame": f, "left": round(left, 2), "right": round(r, 2)}
+            for f, left, r in zip(frames, df["rel_ankle_left_new"], df["rel_ankle_right_new"], strict=True)
         ]
     }
     for key, col in SINGLE_SERIES.items():
-        charts[key] = [{"frame": f, "value": round(v, 2)} for f, v in zip(frames, df[col])]
+        charts[key] = [{"frame": f, "value": round(v, 2)} for f, v in zip(frames, df[col], strict=True)]
     return charts
 
 

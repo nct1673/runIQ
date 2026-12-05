@@ -7,7 +7,7 @@ function Mini({
   unit,
   foot,
 }: {
-  accent: string; // any #rrggbb colour: top edge, tint, label dot and unit
+  accent: string; // any #rrggbb colour: top edge, tint and label dot
   label: string;
   value: string;
   unit?: string;
@@ -15,7 +15,7 @@ function Mini({
 }) {
   return (
     <div
-      className="flex items-center justify-between gap-4 rounded-xl border px-4 py-3.5"
+      className="flex items-center justify-between gap-4 rounded-xl border px-5 py-4"
       style={{
         borderColor: `${accent}33`,
         background: `linear-gradient(135deg, ${accent}1f, transparent 65%), var(--color-surface-hover)`,
@@ -27,15 +27,11 @@ function Mini({
           <i className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: accent }} />
           {label}
         </div>
-        {foot && <div className="mt-1 text-xs">{foot}</div>}
+        {foot && <div className="mt-2 text-[12.5px]">{foot}</div>}
       </div>
-      <div className="w-[120px] shrink-0 whitespace-nowrap text-left text-[28px] font-semibold leading-none tracking-tight tabular-nums">
+      <div className="w-[168px] shrink-0 whitespace-nowrap text-left text-[36px] font-bold leading-none tracking-tight tabular-nums">
         {value}
-        {unit && (
-          <span className="ml-1 text-xs font-medium" style={{ color: accent }}>
-            {unit}
-          </span>
-        )}
+        {unit && <span className="ml-1.5 text-xs font-medium tracking-normal text-text-muted">{unit}</span>}
       </div>
     </div>
   );
@@ -74,8 +70,10 @@ export default function FitnessSnapshotCard({
         />
         <Mini
           accent="#ff4d8d"
-          label="VO2 Max"
+          label="VO₂ Max"
           value={vo2Max != null ? vo2Max.toFixed(1) : "--"}
+          unit={vo2Max != null ? "ml/kg/min" : undefined}
+          foot={<span className="text-text-muted">Watch estimate</span>}
         />
         <Mini
           accent="#b6f35a"

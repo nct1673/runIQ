@@ -4,6 +4,7 @@ background-task glue and is intentionally left for you to write.
 """
 from __future__ import annotations
 
+from dataclasses import asdict
 import logging
 import subprocess
 from datetime import datetime
@@ -149,7 +150,7 @@ def save_upload(db: Session, user_id: uuid.UUID, file: UploadFile) -> VideoAnaly
         user_id=user_id,
         original_filename=file.filename or "upload",
         storage_path="",  # filled in below once video.id exists
-        content_type=file.content_type,
+        content_type=VIDEO_MIME[suffix],  # browsers often send application/octet-stream
         status="pending",
     )
     db.add(video)
@@ -167,7 +168,7 @@ def save_upload(db: Session, user_id: uuid.UUID, file: UploadFile) -> VideoAnaly
         dest.unlink(missing_ok=True)
         db.rollback()  # drop the not-yet-committed row
         raise
-    video.content_type = VIDEO_MIME.get(dest.suffix.lower(), video.content_type)
+    video.content_type = VIDEO_MIME[dest.suffix.lower()]
     video.storage_path = str(dest.relative_to(VIDEO_STORAGE_DIR.parent))
     video.file_size_bytes = dest.stat().st_size
 
@@ -233,6 +234,7 @@ def run_analysis(video_id: uuid.UUID) -> None:
                 charts=build_charts(out.df),
                 check_frames=check_frames,
                 warnings=out.warnings,
+                data_quality=asdict(out.data_quality),
             )
             video.result = result.model_dump_json()
             video.status = "completed"

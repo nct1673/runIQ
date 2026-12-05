@@ -6,6 +6,9 @@ const nextConfig = {
     // while the backend finishes and saves the reply anyway. The backend's
     // own LLM calls time out at 120s each, so allow up to 5 minutes.
     proxyTimeout: 300_000,
+    // With middleware present, Next buffers request bodies and silently cuts
+    // them at 10MB, which stalls phone video uploads.
+    middlewareClientMaxBodySize: "500mb",
   },
   async rewrites() {
     return [

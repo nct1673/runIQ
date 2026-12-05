@@ -28,6 +28,11 @@ class CheckFrame(BaseModel):
     file: str      # served at GET /{video_id}/frames/{file}
 
 
+class DataQuality(BaseModel):
+    level: str                     # "low" | "medium" | "high"
+    notes: list[str] = []          # plain-language reasons, from pose.quality.assess_quality
+
+
 class VideoAnalysisResult(BaseModel):
     facing: str                    # "right" | "left"
     near_side: str                 # "right" | "left"
@@ -44,6 +49,7 @@ class VideoAnalysisResult(BaseModel):
     # Annotated frames at each touchdown/midstance (notebook step 7).
     check_frames: list[CheckFrame] = []
     warnings: list[str] = Field(default_factory=list)
+    data_quality: DataQuality | None = None   # None = analysed before this field existed
 
 
 class VideoRename(BaseModel):

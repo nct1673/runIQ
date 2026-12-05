@@ -17,11 +17,6 @@ from app.services.user_service import get_or_create_default_user
 
 router = APIRouter()
 
-# Side-view running videos are the expected input -- common phone/camera
-# export formats only, not an open-ended "any file" upload.
-ALLOWED_CONTENT_TYPES = {"video/mp4", "video/quicktime", "video/webm", "video/x-msvideo"}
-
-
 def _to_out(video: VideoAnalysis) -> VideoAnalysisOut:
     return VideoAnalysisOut(
         id=video.id,
@@ -51,9 +46,6 @@ def list_videos(db: Session = Depends(get_db)) -> list[VideoAnalysisOut]:
 
 @router.post("", response_model=VideoAnalysisOut, status_code=201)
 def upload_video(file: UploadFile = File(...), db: Session = Depends(get_db)) -> VideoAnalysisOut:
-    if file.content_type not in ALLOWED_CONTENT_TYPES:
-        raise HTTPException(status_code=422, detail=f"Unsupported video type: {file.content_type}")
-
     user = get_or_create_default_user(db)
     try:
         video = video_analysis_service.save_upload(db, user.id, file)

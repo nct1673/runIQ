@@ -19,12 +19,8 @@ import Header from "@/components/Header";
 import { shiftMonths, startOfMonth } from "@/components/charts/trendMath";
 import { formatPace } from "@/lib/format";
 
-const RANGES = [
-  { label: "3M", months: 3 },
-  { label: "6M", months: 6 },
-  { label: "1Y", months: 12 },
-  { label: "All", months: 24 }, // backend caps the trend endpoints at 24 months
-] as const;
+// Trend window shown on every chart (the backend caps trend endpoints at 24 months).
+const months = 12;
 
 function getJson<T>(url: string, set: (v: T | null) => void) {
   fetch(url)
@@ -59,7 +55,6 @@ function PanelTitle({ title, subtitle }: { title: string; subtitle: string }) {
  * Form (pace & running dynamics) and Conditions (weather). */
 export default function AnalyticsPage() {
   const [tab, setTab] = useTabFromHash();
-  const [months, setMonths] = useState(12);
   const [includeTreadmill, setIncludeTreadmill] = useState(true);
 
   const [records, setRecords] = useState<PersonalRecord[] | null>(null);
@@ -169,24 +164,6 @@ export default function AnalyticsPage() {
           </span>
           {conditionsTab ? "Treadmill excluded here" : "Include treadmill"}
         </button>
-        <div role="group" aria-label="Range" className="flex rounded-[10px] border border-border bg-surface p-[3px]">
-          {RANGES.map((r) => (
-            <button
-              key={r.label}
-              type="button"
-              aria-pressed={months === r.months}
-              onClick={() => setMonths(r.months)}
-              className={
-                "rounded-[7px] px-3.5 py-[7px] text-[13px] " +
-                (months === r.months
-                  ? "bg-surface-hover text-text shadow-[inset_0_0_0_1px_var(--color-border-strong)]"
-                  : "text-text-soft hover:text-text")
-              }
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
       </Header>
 
       <AnalyticsTabs
