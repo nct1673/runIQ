@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import TrainingPlanDrawer from "./TrainingPlanDrawer";
 import "./calendar.css";
+import type { Race } from "@/components/race/types";
 import { DEFAULT_PLAN_TYPE, PLAN_TYPES } from "@/lib/planTypes";
 
 export interface PlannedRun {
@@ -17,11 +19,6 @@ interface RunRow {
   started_at: string; // naive local ISO
   distance_km: number;
   activity_name?: string | null;
-}
-interface RaceRow {
-  name: string;
-  distance_km: number;
-  race_date: string; // YYYY-MM-DD
 }
 
 const WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
@@ -47,13 +44,14 @@ export default function CalendarView({
   plans,
 }: {
   runs: RunRow[];
-  races: RaceRow[];
+  races: Race[];
   plans: PlannedRun[];
 }) {
   const router = useRouter();
   const today = new Date();
   const todayKey = key(today);
   const [month, setMonth] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
+  const [planDrawerOpen, setPlanDrawerOpen] = useState(false);
   const [dialogDay, setDialogDay] = useState<string | null>(null);
   const [type, setType] = useState(DEFAULT_PLAN_TYPE);
   const [km, setKm] = useState("");
@@ -297,7 +295,7 @@ export default function CalendarView({
           <h1 className="mt-1 text-[28px] font-semibold tracking-[-0.02em]">Calendar</h1>
           <div className="mt-1 text-sm text-[var(--tx2)]">Every run and race by day. Plan the days ahead.</div>
         </div>
-        <button type="button" className="btnp" onClick={() => openDialog(todayKey)}>＋ Plan a run</button>
+        <button type="button" className="btnp" onClick={() => setPlanDrawerOpen(true)}>＋ Add training plan</button>
       </div>
 
       <section className="card mbar">
@@ -373,6 +371,8 @@ export default function CalendarView({
           </div>
         </div>
       </section>
+
+      {planDrawerOpen && <TrainingPlanDrawer races={races} today={todayKey} onClose={() => setPlanDrawerOpen(false)} />}
 
       {dialogDay && (
         <div className="ov" onClick={() => setDialogDay(null)}>

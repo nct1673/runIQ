@@ -1,20 +1,25 @@
-"""LLM client for the AI Coach. Chat goes to Ollama (local/GPU-hosted) or
-Google Gemini (via LangChain), chosen by LLM_PROVIDER. Kept as a thin
-abstraction (complete/embed) so the rest of app.services.coach isn't
-coupled to either provider's request shape: `complete` always takes and
-returns Ollama-style dicts, and the Gemini branch translates.
+"""LLM client for the AI Coach. The provider is chosen on /profile or by LLM_PROVIDER
+(see app.services.llm_providers). Kept as a thin abstraction (complete/embed) so the rest
+of app.services.coach isn't coupled to any provider's request shape: `complete` always
+takes and returns Ollama-style dicts, and the other branches translate.
+
+Provider-specific data that must be replayed during a tool loop (call ids, Gemini thought
+signatures, Claude thinking blocks) rides along inside `tool_calls`.
 
 Embeddings always use Ollama (nomic-embed-text, 768 dims, matches
 knowledge_chunks.embedding) regardless of provider.
 """
 from __future__ import annotations
 
+import json
 import uuid
 from typing import Any
 
 import httpx
 
 from app.core.config import get_settings
+from app.services import llm_settings
+from app.services.llm_providers import PROVIDERS, Provider
 
 
 def complete(
@@ -25,18 +30,26 @@ def complete(
     and `tool_calls` (Ollama shape: [{"function": {"name", "arguments"}}])
     when the model decides to call one.
     """
-    if get_settings().llm_provider == "gemini":
-        return _complete_gemini(messages, tools)
-    return _complete_ollama(messages, tools)
+    llm = llm_settings.load()
+    if llm["provider"] == "ollama":
+        return _complete_ollama(messages, tools, llm["model"])
+
+    provider = PROVIDERS[llm["provider"]]
+    if not llm["api_key"]:
+        raise RuntimeError(f"{provider.label} needs an API key: add it on /profile")
+    if llm["provider"] == "anthropic":
+        return _complete_anthropic(messages, tools, llm["model"], llm["api_key"])
+    return _complete_openai(messages, tools, llm["model"], llm["api_key"], provider)
 
 
 def _complete_ollama(
     messages: list[dict[str, Any]],
     tools: list[dict[str, Any]] | None,
+    model: str,
 ) -> dict[str, Any]:
     settings = get_settings()
     payload: dict[str, Any] = {
-        "model": settings.ollama_chat_model,
+        "model": model,
         "messages": messages,
         "stream": False,
     }
@@ -48,79 +61,153 @@ def _complete_ollama(
     return resp.json()["message"]
 
 
-def _complete_gemini(
+def _complete_openai(
     messages: list[dict[str, Any]],
     tools: list[dict[str, Any]] | None,
+    model: str,
+    api_key: str,
+    provider: Provider,
 ) -> dict[str, Any]:
-    # Imported lazily so Ollama-only setups don't need LangChain installed.
-    from langchain_google_genai import ChatGoogleGenerativeAI
-
-    settings = get_settings()
-    if not settings.gemini_api_key:
-        raise RuntimeError("LLM_PROVIDER=gemini but GEMINI_API_KEY is not set")
-
-    model = ChatGoogleGenerativeAI(
-        model=settings.gemini_chat_model,
-        api_key=settings.gemini_api_key,
-        timeout=120,
-    )
+    payload: dict[str, Any] = {
+        "model": model,
+        "messages": _to_openai_messages(messages),
+        **provider.extra_body,
+    }
     if tools:
-        model = model.bind_tools(tools)  # accepts the OpenAI-style tool dicts as-is
+        payload["tools"] = tools
 
-    reply = model.invoke(_to_langchain_messages(messages))
+    resp = httpx.post(
+        f"{provider.base_url}/chat/completions",
+        headers={"Authorization": f"Bearer {api_key}"},
+        json=payload,
+        timeout=120.0,
+    )
+    resp.raise_for_status()
+    reply = resp.json()["choices"][0]["message"]
 
-    result: dict[str, Any] = {"role": "assistant", "content": _message_text(reply)}
-    if reply.tool_calls:
-        result["tool_calls"] = [
-            {"function": {"name": tc["name"], "arguments": tc["args"]}}
-            for tc in reply.tool_calls
+    result: dict[str, Any] = {"role": "assistant", "content": reply.get("content") or ""}
+    if reply.get("tool_calls"):
+        calls = [
+            {**tc, "function": {**tc["function"], "arguments": _parse_arguments(tc["function"]["arguments"])}}
+            for tc in reply["tool_calls"]
         ]
+        if reply.get("reasoning_content"):
+            calls[0]["reasoning_content"] = reply["reasoning_content"]
+        result["tool_calls"] = calls
     return result
 
 
-def _to_langchain_messages(messages: list[dict[str, Any]]) -> list:
-    """Ollama-style dicts -> LangChain messages. Ollama tool results carry
-    no call id, but Gemini (via LangChain) pairs a result with its call by
-    id, so ids are minted here: each assistant message's tool calls get
-    fresh ids, and the tool messages that follow consume them in order.
-    """
-    from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+def _complete_anthropic(
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]] | None,
+    model: str,
+    api_key: str,
+) -> dict[str, Any]:
+    # Imported lazily so other setups don't need the SDK installed.
+    import anthropic
 
-    out: list = []
-    pending: list[tuple[str, str]] = []  # (call id, tool name) awaiting a result
+    system, converted = _to_anthropic_messages(messages)
+    request: dict[str, Any] = {
+        "model": model,
+        "max_tokens": 16000,
+        "system": system,
+        "messages": converted,
+    }
+    if tools:
+        request["tools"] = [
+            {
+                "name": t["function"]["name"],
+                "description": t["function"].get("description", ""),
+                "input_schema": t["function"]["parameters"],
+            }
+            for t in tools
+        ]
+
+    client = anthropic.Anthropic(api_key=api_key, timeout=120.0)
+    if model in ("claude-opus-5-5", "claude-sonnet-5-5"):
+        # On a safety refusal the API retries on a fallback model inside the same call.
+        reply = client.beta.messages.create(
+            betas=["server-side-fallback-2026-07-01"], fallbacks="default", **request
+        )
+    else:
+        reply = client.messages.create(**request)
+
+    if reply.stop_reason == "refusal":
+        return {"role": "assistant", "content": "Claude declined to answer this request."}
+
+    text = "".join(b.text for b in reply.content if b.type == "text")
+    result: dict[str, Any] = {"role": "assistant", "content": text}
+    if reply.stop_reason == "tool_use":
+        calls = [
+            {"id": b.id, "function": {"name": b.name, "arguments": b.input}}
+            for b in reply.content
+            if b.type == "tool_use"
+        ]
+        calls[0]["anthropic_content"] = reply.content
+        result["tool_calls"] = calls
+    return result
+
+
+def _to_anthropic_messages(messages: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
+    """Ollama-style dicts -> (system prompt, Messages API turns). All results of one
+    assistant turn go into a single user message."""
+    system = ""
+    out: list[dict[str, Any]] = []
+    pending: list[str] = []  # tool_use ids awaiting a result
+    results: list[dict[str, Any]] = []  # the user message currently collecting results
     for m in messages:
         role, content = m["role"], m.get("content") or ""
         if role == "system":
-            out.append(SystemMessage(content=content))
-        elif role == "user":
-            out.append(HumanMessage(content=content))
-        elif role == "assistant":
-            calls = []
-            for tc in m.get("tool_calls") or []:
-                call_id = uuid.uuid4().hex
-                name = tc["function"]["name"]
-                calls.append(
-                    {"name": name, "args": tc["function"].get("arguments") or {}, "id": call_id}
-                )
-                pending.append((call_id, name))
-            out.append(AIMessage(content=content, tool_calls=calls))
+            system = content
         elif role == "tool":
-            call_id, name = pending.pop(0)
-            out.append(ToolMessage(content=content, tool_call_id=call_id, name=name))
+            if not results:
+                out.append({"role": "user", "content": results})
+            results.append({"type": "tool_result", "tool_use_id": pending.pop(0), "content": content})
+        else:
+            results = []
+            calls = m.get("tool_calls") or []
+            pending.extend(c["id"] for c in calls)
+            out.append({"role": role, "content": calls[0]["anthropic_content"] if calls else content})
+    return system, out
+
+
+def _parse_arguments(raw: str) -> dict[str, Any]:
+    """The model writes this JSON itself, so it can be malformed. An empty dict makes
+    the tool dispatcher report the missing arguments back to the model."""
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _to_openai_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Ollama-style dicts -> OpenAI-style. Tool results carry no call id, so they are
+    paired with the preceding assistant message's calls in order. A call without an id
+    (made by Ollama) gets one minted here.
+    """
+    out: list[dict[str, Any]] = []
+    pending: list[str] = []  # call ids awaiting a result
+    for m in messages:
+        msg: dict[str, Any] = {"role": m["role"], "content": m.get("content") or ""}
+        if m.get("tool_calls"):
+            msg["tool_calls"] = []
+            for tc in m["tool_calls"]:
+                call = {k: v for k, v in tc.items() if k != "reasoning_content"}
+                call["id"] = tc.get("id") or uuid.uuid4().hex
+                call["type"] = "function"
+                call["function"] = {
+                    **tc["function"],
+                    "arguments": json.dumps(tc["function"].get("arguments") or {}),
+                }
+                pending.append(call["id"])
+                msg["tool_calls"].append(call)
+                if tc.get("reasoning_content"):
+                    msg["reasoning_content"] = tc["reasoning_content"]
+        elif m["role"] == "tool":
+            msg["tool_call_id"] = pending.pop(0)
+        out.append(msg)
     return out
-
-
-def _message_text(reply: Any) -> str:
-    """Plain text of an AIMessage, whether `content` is a str or a list of
-    content blocks."""
-    content = reply.content
-    if isinstance(content, str):
-        return content
-    return "".join(
-        block if isinstance(block, str) else block.get("text", "")
-        for block in content
-        if isinstance(block, str) or block.get("type") == "text"
-    )
 
 
 def embed(text: str) -> list[float]:

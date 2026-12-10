@@ -14,8 +14,8 @@ Backend routes are under `/api/*`; unauthenticated calls must return 401.
 | Analytics | `/analytics` | Weekly/monthly mileage, pace trend, type split, biomechanics charts render with data; month selector re-fetches |
 | Personal records | Dashboard/analytics PR card (`/api/personal-records`, `POST /sync`) | PR card lists distances with times and a VDOT score; sync returns the list |
 | Races + planned runs | `/race` | Create a race, it appears; edit (PATCH) and delete work; same for a planned run |
-| AI Coach | `/coach` | Create a conversation, send a message, get an assistant reply with an evidence block; delete conversation returns 204. Needs the LLM provider (Ollama or Gemini); skip and say so if unreachable |
-| Profile | `/profile` | Max HR / body metrics load, edit and save via PATCH `/api/profile/me`, persists after reload; change-password rejects a wrong current password |
+| AI Coach | `/coach` | Create a conversation, send a message, get an assistant reply with an evidence block; delete conversation returns 204. Needs the LLM provider (Ollama or a hosted API with a key); skip and say so if unreachable |
+| Profile | `/profile` | Max HR / body metrics load, edit and save via PATCH `/api/profile/me`, persists after reload; change-password rejects a wrong current password; AI model card saves provider/model/key (`PUT /api/profile/llm`), and never returns the key |
 | Video / running-form analysis | `/video-analysis` | Upload a short clip, status becomes analyzed, charts and key frames render; delete removes it. Backend pipeline covered by `backend/tests/test_pose_pipeline.py` |
 
 ## Known issues found by /verify

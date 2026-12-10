@@ -45,7 +45,8 @@ the images, which takes a few minutes.
 
 The coach is optional. Pick one:
 
-- **Gemini:** set `GEMINI_API_KEY` in `.env` (`LLM_PROVIDER=gemini`).
+- **Hosted API** (DeepSeek, OpenAI, Claude, Gemini and more): pick the provider
+  and add its key in the app (Profile > AI model).
 - **Local Ollama:** `docker compose --profile ollama up -d`. This also provides
   the embedding model the coach's knowledge search needs, and pulls the chat
   model if you set `LLM_PROVIDER=ollama` (large; wants a GPU). Already running

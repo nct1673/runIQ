@@ -11,7 +11,7 @@ import { equivalentTimeS, vdotScore } from "@/lib/vdot";
 /** Add / edit race side drawer (design: runIQ_draft/race_design.html,
  * the #add state). Pure form: the parent owns the request. */
 
-const DISTANCES: { value: string; label: string; sub?: string }[] = [
+export const DISTANCES: { value: string; label: string; sub?: string }[] = [
   { value: "5", label: "5K" },
   { value: "10", label: "10K" },
   { value: "21.0975", label: "Half", sub: "21.1 km" },
@@ -24,10 +24,10 @@ const PRIORITIES: { value: "A" | "B" | "C"; name: string; hint: string; chip: st
   { value: "C", name: "Training", hint: "Run through it", chip: "bg-blue/20 text-blue" },
 ];
 
-const fieldClass =
+export const fieldClass =
   "h-11 w-full rounded-[11px] border border-border-strong bg-bg px-3.5 text-sm text-text outline-none placeholder:text-text-muted focus:border-violet focus:shadow-[0_0_0_3px_rgba(162,123,255,0.2)]";
 
-function presetOf(distanceKm: string): string {
+export function presetOf(distanceKm: string): string {
   if (!distanceKm) return "";
   const n = Number(distanceKm);
   if (Number.isNaN(n)) return "custom";
@@ -35,7 +35,7 @@ function presetOf(distanceKm: string): string {
   return hit ? hit.value : "custom";
 }
 
-function Field({ label, optional, children }: { label: string; optional?: boolean; children: ReactNode }) {
+export function Field({ label, optional, children }: { label: string; optional?: boolean; children: ReactNode }) {
   return (
     <div>
       <div className="mb-2 text-[12.5px] font-semibold text-text-soft">
@@ -47,7 +47,7 @@ function Field({ label, optional, children }: { label: string; optional?: boolea
   );
 }
 
-function segClass(on: boolean): string {
+export function segClass(on: boolean): string {
   return (
     "rounded-[11px] border text-[13px] transition-colors " +
     (on
