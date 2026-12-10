@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { bestVdot, type PersonalRecord } from "@/components/analytics/records";
 import Header from "@/components/Header";
 import BodyMetrics, { ageFromDob } from "@/components/profile/BodyMetrics";
+import LlmCard, { type LlmSettings } from "@/components/profile/LlmCard";
 import { btnClass, btnPrimaryClass, CARD, Field, Input, SectionHead, Segmented } from "@/components/profile/Fields";
 
 /** Profile & settings (design: runIQ_draft/profile_design.html). */
@@ -116,6 +117,7 @@ export default function ProfilePage() {
   const [runs, setRuns] = useState<RunRow[] | null>(null);
   const [records, setRecords] = useState<PersonalRecord[] | null>(null);
   const [active, setActive] = useState("basic");
+  const [llm, setLlm] = useState<LlmSettings | null>(null);
 
   useEffect(() => {
     fetch("/api/profile/me")
@@ -126,6 +128,10 @@ export default function ProfilePage() {
         setDraft(p);
       })
       .finally(() => setLoading(false));
+    fetch("/api/profile/llm")
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setLlm)
+      .catch(() => setLlm(null));
     // Header stats are decoration: a failed fetch just shows "--".
     fetch("/api/activities")
       .then((r) => (r.ok ? r.json() : null))
@@ -441,6 +447,7 @@ export default function ProfilePage() {
           </section>
 
           <PasswordCard />
+          {llm && <LlmCard initial={llm} />}
         </div>
       </div>
 

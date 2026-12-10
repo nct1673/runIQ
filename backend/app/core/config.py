@@ -44,11 +44,11 @@ class Settings(BaseSettings):
     session_secret_key: str
     auth_password: str | None = None
 
-    # AI Coach (Module 6) -- "ollama" (local/GPU-hosted) or "gemini"
-    # (Google Gemini API via LangChain). Embeddings always use Ollama.
+    # AI Coach (Module 6) -- a provider id from app.services.llm_providers. Keys for the
+    # others are entered on /profile. Embeddings always use Ollama.
     llm_provider: str = "ollama"
+    deepseek_api_key: str | None = None
     gemini_api_key: str | None = None
-    gemini_chat_model: str = "gemini-3.8-flash"
     ollama_base_url: str = "http://localhost:11434"
     ollama_chat_model: str = "qwen3:14b"
     ollama_embed_model: str = "nomic-embed-text"
@@ -60,7 +60,12 @@ class Settings(BaseSettings):
     coach_db_password: str | None = None
 
     # Frontend
-    cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    cors_origins: list[str] = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:5000",
+        "http://127.0.0.1:5000",
+    ]
 
 
 @lru_cache
